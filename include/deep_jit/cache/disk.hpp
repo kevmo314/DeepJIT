@@ -127,6 +127,25 @@ public:
         return DiskCache(paths);
     }
 
+    // Whether a root holds the entry, without creating anything.
+    [[nodiscard]] bool contains(const std::string& tag, const std::string& digest) const {
+        const auto entry_name = std::format("{}.{}", tag, digest);
+        for (size_t i = 0; i < paths.size(); ++i) {
+            if (num_timeouts[i] >= 3) continue;
+            try {
+                if (run_in_iothread([marker = paths[i] / "cache" / entry_name / kCommitFileName] {
+                        return std::filesystem::exists(marker);
+                    }))
+                    return true;
+            } catch (const std::exception& error) {
+                if (detail::disable_cache_fallback())
+                    throw;
+                report_error(i, error);
+            }
+        }
+        return false;
+    }
+
     [[nodiscard]] DiskCacheEntry entry(const std::string& tag, const std::string& digest, size_t first_root = 0) const {
         const auto is_valid_char = [](const char& c) {
             return (c >= 'a' and c <= 'z') or (c >= 'A' and c <= 'Z') or
