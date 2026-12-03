@@ -53,15 +53,22 @@ public:
         std::optional<std::filesystem::path> cuobjdump;
     };
 
+    // JIT_PRECOMPILED_ONLY: no toolkit is looked for. Cache keys hash the version of the compiler
+    // that built the kernels, which JIT_COMPILER_VERSION then gives (its `nvcc --version`).
+    bool precompiled_only;
     Toolkit toolkit;
     CompilerInfo compiler_info;
 
     explicit CUDA(const Env& env)
-        : toolkit(find_cuda_toolkit(env)),
-          compiler_info(get_compiler_info()) {}
+        : precompiled_only(env.get<bool>("JIT_PRECOMPILED_ONLY", false)),
+          toolkit(precompiled_only ? Toolkit{} : find_cuda_toolkit(env)),
+          compiler_info(get_compiler_info(env)) {}
 
-    [[nodiscard]] CompilerInfo get_compiler_info() const {
-        const auto version = call_external_command(toolkit.nvcc.string() + " --version");
+    [[nodiscard]] CompilerInfo get_compiler_info(const Env& env) const {
+        const auto version = precompiled_only ? env.get<std::string>("JIT_COMPILER_VERSION", "")
+                                              : call_external_command(toolkit.nvcc.string() + " --version");
+        DJ_HOST_ASSERT(not precompiled_only or not version.empty(),
+                       "JIT_PRECOMPILED_ONLY needs JIT_COMPILER_VERSION, the `nvcc --version` of the compiler that built the kernels");
 
         // Should support arch-family
         std::smatch match;
@@ -79,6 +86,8 @@ public:
                  const Env& env,
                  const Config& config,
                  const CompilerOptions& options) const {
+        DJ_HOST_ASSERT(not precompiled_only, "JIT_PRECOMPILED_ONLY allows no compiling");
+
         // Release GIL to let other Python threads run
         [[maybe_unused]] GilScopedRelease gil_release;
 

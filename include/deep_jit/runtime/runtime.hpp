@@ -29,6 +29,8 @@ public:
 
     Config config;
     Env env;
+    // JIT_PRECOMPILED_ONLY: kernels come from the disk cache alone, and one it lacks is an error.
+    bool precompiled_only;
     Device device;
     CompilerOptions default_compiler_options;
     LaunchOptions default_launch_options;
@@ -41,6 +43,7 @@ public:
     explicit Runtime(Config config)
         : config(std::move(config)),
           env(this->config.env_prefix),
+          precompiled_only(env.get<bool>("JIT_PRECOMPILED_ONLY", false)),
           default_compiler_options(CompilerOptions::default_options(env, device)),
           default_launch_options(LaunchOptions::default_options(env)),
           disk_cache(DiskCache::from_env(env)),
@@ -109,6 +112,9 @@ private:
     auto compile_impl(const std::string& name, const std::string& source,
                       const std::string& key, const CompilerOptions& options) const {
         [[maybe_unused]] GilScopedRelease gil_release;
+        if (precompiled_only and not disk_cache.contains(name, key))
+            DJ_PANIC("kernel {}.{} is not precompiled, and {}_JIT_PRECOMPILED_ONLY allows no compiling:\n{}",
+                     name, key, config.env_prefix, source);
         size_t first_root = 0;
         for (;;) {
             auto entry = disk_cache.entry(name, key, first_root);

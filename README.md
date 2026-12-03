@@ -370,6 +370,8 @@ Set JIT environment variables before the first runtime construction (normally be
 | `JIT_CACHE_DIR` | `$HOME/.dj`                     | Cache root, or a colon-separated list. Roots are searched in order and later roots serve as write fallbacks on failure. Empty values or empty list elements are rejected. |
 | `JIT_DEBUG` | `0`                             | Enables compiler-command and load diagnostics. CUDA also enables PTXAS output, line info, and PTX/SASS dumps. |
 | `JIT_NVCC_COMPILER` | `<discovered-toolkit>/bin/nvcc` | Overrides the NVCC executable. |
+| `JIT_PRECOMPILED_ONLY` | `0`                             | Never compiles: kernels load from the cache roots, and one they lack raises an error naming it, with its source. No CUDA toolkit is looked for (the CUDA backend needs `JIT_COMPILER_VERSION`). |
+| `JIT_COMPILER_VERSION` |                                 | With `JIT_PRECOMPILED_ONLY`: the `nvcc --version` output of the compiler that built the cached kernels (`compiler_info.version` in an entry's `meta.json`), which their cache keys hash. |
 | `JIT_CPP_STANDARD` | `20`                            | Selects the C++ standard passed to NVCC as `-std=c++<value>`. |
 | `JIT_KERNEL_DEBUG_INFO` | `0`                             | Adds Bisheng kernel debug information. |
 | `JIT_LAUNCH_TIMEOUT` | `300`                           | Sets the Ascend kernel launch timeout in seconds; `0` disables it. |
